@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Soroban Guard — Stellar account risk scanner</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 760px;
+         padding: 0 1rem; line-height: 1.5; color: #1a1a2e; background: #f7f7fb; }
+  h1 { margin-bottom: .2rem; } .sub { color: #555; margin-top: 0; }
+  form { display: flex; gap: .5rem; flex-wrap: wrap; margin: 1.2rem 0; }
+  input[type=text] { flex: 1 1 380px; padding: .6rem; font-family: monospace;
+                     border: 1px solid #bbb; border-radius: 6px; }
+  select, button { padding: .6rem 1rem; border-radius: 6px; border: 1px solid #bbb; }
+  button { background: #3b2fd4; color: #fff; border: none; cursor: pointer; }
+  .score { font-size: 1.3rem; font-weight: 700; margin: 1rem 0; }
+  .finding { background: #fff; border-left: 5px solid #999; border-radius: 6px;
+             padding: .7rem 1rem; margin: .6rem 0; }
+  .critical { border-color: #b00020; } .high { border-color: #e65100; }
+  .medium { border-color: #f9a825; } .low { border-color: #1565c0; }
+  .info { border-color: #9e9e9e; }
+  .sev { font-weight: 700; text-transform: uppercase; font-size: .8rem; }
+  .rec { color: #2e7d32; } .err { color: #b00020; font-weight: 600; }
+  footer { color: #666; font-size: .9rem; margin-top: 2rem; }
+</style>
+</head>
+<body>
+<h1>🛡️ Soroban Guard</h1>
+<p class="sub">Read-only risk scanner for Stellar accounts. Paste an account ID —
+signer thresholds, extra signers, clawback/auth flags, and trustline limits,
+explained in plain language. It never asks for keys and never signs anything.</p>
+
+<form id="scan">
+  <input type="text" id="account" placeholder="G... account ID" required
+         pattern="G[A-Z2-7]{55}" title="G + 55 base32 characters">
+  <select id="network">
+    <option value="mainnet">mainnet</option>
+    <option value="testnet">testnet</option>
+  </select>
+  <button type="submit">Scan</button>
+  <button type="button" id="example">Try USDC issuer</button>
+</form>
+<div id="out"></div>
+
+<footer>Built for Stellar Hacks: Full Orbit. Data: public Horizon API.
+Soroban contract checks are not in this version — the report says what it
+could not verify.</footer>
+
+<script>
+const HORIZON = { mainnet: "https://horizon.stellar.org",
+                  testnet: "https://horizon-testnet.stellar.org" };
+const POINTS = { critical: 40, high: 25, medium: 12, low: 4, info: 0 };
+const ORDER = { critical: 0, high: 1, medium: 2, low: 3, info: 4 };
+
+function analyze(a) {
+  const F = [], id = a.account_id, signers = a.signers || [];
+  const t = a.thresholds || {}, low = t.low_threshold|0, med = t.med_threshold|0,
+        high = t.high_threshold|0;
+  const master = signers.find(s => s.key === id);
+  const mw = master ? master.weight : 0;
+  const extra = signers.filter(s => s.key !== id);
+  const total = signers.reduce((n, s) => n + s.weight, 0);
+  const add = (severity, category, title, detail, rec="") =>
+    F.push({severity, category, title, detail, rec});
+
+  if (mw === 0 && !extra.length)
+    add("critical","signers","Account is locked (no usable signer)",
+        "Master weight 0 and no other signers; nothing can authorize transactions.");
+  if (high && mw >= high && extra.length)
+    add("medium","signers","Master key alone meets the high threshold",
+        `Master weight ${mw} >= high threshold ${high}; one leaked key bypasses the multisig.`,
+        "Raise the high threshold above the master weight, or set master weight to 0.");
+  for (const s of extra) {
+    if (high && s.weight >= high)
+      add("high","signers","One extra signer alone meets the high threshold",
+          `${s.key} weight ${s.weight} >= ${high}; that key can take over the account.`);
+    else if (med && s.weight >= med)
+      add("medium","signers","One extra signer alone meets the medium threshold",
+          `${s.key} weight ${s.weight} >= ${med}; that key can make payments.`);
+  }
+  if (extra.length)
+    add("info","signers",`${extra.length} additional signer(s)`,
+        extra.map(s => `${s.key} (w=${s.weight})`).join(", ") +
+        `. Total weight ${total}; thresholds low ${low} / med ${med} / high ${high}.`);
+  if (med && total < med)
+    add("critical","signers","Payments are impossible",
+        `Total weight ${total} < medium threshold ${med}.`);
+
+  const fl = a.flags || {};
+  if (fl.auth_clawback_enabled)
+    add("medium","flags","Clawback enabled on issued assets",
+        "The issuer can claw back balances; holders do not fully control them.");
+  if (fl.auth_revocable)
+    add("low","flags","Authorization is revocable",
+        "The issuer can revoke trustline authorization, freezing holders.");
+  if (!fl.auth_immutable)
+    add("low","flags","Authorization flags are mutable",
+        "auth_immutable is off; the issuer can still change auth flags later.");
+
+  const tls = (a.balances || []).filter(b => b.asset_type !== "native");
+  const label = b => `${b.asset_code}:${String(b.asset_issuer).slice(0,8)}…`;
+  const unlimited = tls.filter(b => parseFloat(b.limit || 0) >= 9e11);
+  if (unlimited.length)
+    add("low","trustlines",`${unlimited.length} trustline(s) with effectively unlimited limit`,
+        "Assets: " + unlimited.map(label).join(", ") + ".",
+        "Set trustline limits close to what you actually hold.");
+  const unauth = tls.filter(b => b.is_authorized === false);
+  if (unauth.length)
+    add("medium","trustlines",`${unauth.length} trustline(s) not authorized by issuer`,
+        "Assets: " + unauth.map(label).join(", ") + ". Balances cannot move.");
+  const claw = tls.filter(b => b.is_clawback_enabled === true && parseFloat(b.balance) > 0);
+  if (claw.length)
+    add("medium","trustlines",`${claw.length} held balance(s) subject to clawback`,
+        "Assets: " + claw.map(b => `${label(b)} (balance ${b.balance})`).join(", ") + ".");
+
+  if (!a.home_domain)
+    add("low","identity","No home domain set",
+        "No stellar.toml anchor; harder to verify who controls this account.");
+  else
+    add("info","identity",`Home domain: ${a.home_domain}`,
+        "Verify its stellar.toml lists this account (not fetched here).");
+
+  if (!F.some(f => f.severity !== "info"))
+    add("info","summary","No configuration risks detected",
+        "Signer, flag, trustline, and identity checks passed.");
+  return F.sort((x, y) => ORDER[x.severity] - ORDER[y.severity]);
+}
+
+function score(findings) {
+  let s = 0;
+  for (const f of findings) s += POINTS[f.severity] * (100 - s) / 100;
+  s = Math.round(s);
+  const grade = s >= 60 ? "CRITICAL" : s >= 35 ? "HIGH" :
+                s >= 15 ? "MEDIUM" : s > 0 ? "LOW" : "CLEAN";
+  return { s, grade };
+}
+
+const esc = s => String(s).replace(/[&<>"']/g,
+  c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+async function scan(accountId, network) {
+  const out = document.getElementById("out");
+  out.innerHTML = "<p>Scanning…</p>";
+  try {
+    const r = await fetch(`${HORIZON[network]}/accounts/${accountId}`);
+    if (!r.ok) throw new Error(`Horizon HTTP ${r.status}` +
+      (r.status === 404 ? " (account not found on this network?)" : ""));
+    const findings = analyze(await r.json());
+    const { s, grade } = score(findings);
+    out.innerHTML = `<p class="score">Risk ${s}/100 (${grade}) — ${esc(accountId)} (${network})</p>` +
+      findings.map(f => `<div class="finding ${f.severity}">
+        <span class="sev">[${f.severity}]</span> (${esc(f.category)}) <b>${esc(f.title)}</b>
+        <div>${esc(f.detail)}</div>
+        ${f.rec ? `<div class="rec">→ ${esc(f.rec)}</div>` : ""}</div>`).join("") +
+      `<p><b>Could not verify:</b> Soroban contract admin/upgradeability,
+       stellar.toml contents, who controls extra signers, operator identity.</p>`;
+  } catch (e) {
+    out.innerHTML = `<p class="err">Error: ${esc(e.message)}</p>`;
+  }
+}
+
+document.getElementById("scan").addEventListener("submit", e => {
+  e.preventDefault();
+  scan(document.getElementById("account").value.trim(),
+       document.getElementById("network").value);
+});
+document.getElementById("example").addEventListener("click", () => {
+  document.getElementById("account").value =
+    "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN"; // USDC issuer
+  document.getElementById("network").value = "mainnet";
+  scan(document.getElementById("account").value, "mainnet");
+});
+</script>
+</body>
+</html>
