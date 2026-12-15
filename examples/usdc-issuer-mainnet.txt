@@ -1,0 +1,27 @@
+Soroban Guard report
+  Account : GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN
+  Network : mainnet
+  Risk    : 12/100 (LOW) — 3 low, 4 info
+
+[LOW] (flags) Authorization is revocable
+    The issuer can revoke trustline authorization, freezing holders' ability to transact the issued asset.
+[LOW] (flags) Authorization flags are mutable
+    auth_immutable is off: the issuer can still change auth flags later (e.g. enable clawback if revocable is set).
+    → Issuers who promise fixed rules should set auth_immutable.
+[LOW] (trustlines) 1 trustline(s) with effectively unlimited limit
+    Assets: USDCAllow:GDIEKKIQ…. An unlimited limit maximizes exposure if the issuer is compromised or the asset is a lookalike.
+    → Set trustline limits close to what you actually hold.
+[INFO] (signers) Master key disabled (weight 0)
+    Only the additional signer(s) can authorize transactions — a common multisig hardening pattern.
+[INFO] (signers) 4 additional signer(s)
+    Extra signers: GAUKFO2NIYEFO773KJZKLPSPYNQ6M7INPEAIQIJCIH7EEVP2KSVQWGH4 (w=1), GAXFRO4MH6FSBJMNECVZJ6R3ZXANI7CFCMVN47IDNRQDHII3J5HTOZGB (w=1), GB73YPMX5R5673G35HHAXYUNRS4R4QZEUHCRT3OUAMSH2NUM6KT4N3KO (w=1), GC6ANHZDMCPKU55BUQIJKI3VOYEMETF7Z46HXQRCNONQXPEXQHCVIAFP (w=1). Total weight 4; thresholds low 2 / med 2 / high 2.
+[INFO] (identity) Home domain: circle.com
+    Verify the stellar.toml at this domain lists this account before trusting it (this tool does not fetch it).
+[INFO] (activity) No security-relevant operations in the last 25
+    No signer/threshold/flag changes, merges, or clawbacks in the scanned window.
+
+Could not verify:
+  - Soroban contract admin/upgradeability (needs Soroban RPC + XDR decoding; not in this version)
+  - stellar.toml contents behind the home domain (not fetched)
+  - Whether extra signers are controlled by the account owner
+  - Off-chain identity of the account operator

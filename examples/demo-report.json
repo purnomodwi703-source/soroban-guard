@@ -1,0 +1,84 @@
+{
+  "tool": "soroban-guard",
+  "version": "1.0",
+  "account_id": "GDEMOEXAMPLEACCOUNTIDXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
+  "network": "demo",
+  "risk": {
+    "score": 42,
+    "grade": "HIGH",
+    "counts": {
+      "critical": 0,
+      "high": 0,
+      "medium": 3,
+      "low": 4,
+      "info": 2
+    }
+  },
+  "findings": [
+    {
+      "severity": "medium",
+      "category": "signers",
+      "title": "Master key alone meets the high threshold",
+      "detail": "Master weight 3 >= high threshold 3 even though extra signers exist: one leaked master key can change signers and take over the account, bypassing the multisig.",
+      "recommendation": "Raise the high threshold above the master weight, or set the master weight to 0."
+    },
+    {
+      "severity": "medium",
+      "category": "flags",
+      "title": "Clawback enabled on issued assets",
+      "detail": "The issuer can claw back balances of assets it issued; holders do not fully control those balances.",
+      "recommendation": "Holders: only hold clawback-enabled assets from issuers you trust. Issuers: document your clawback policy publicly."
+    },
+    {
+      "severity": "medium",
+      "category": "trustlines",
+      "title": "1 held balance(s) subject to clawback",
+      "detail": "Assets: USDC:GA5ZSEJY\u2026 (balance 50.0000000). The issuer can claw these balances back."
+    },
+    {
+      "severity": "low",
+      "category": "flags",
+      "title": "Authorization is revocable",
+      "detail": "The issuer can revoke trustline authorization, freezing holders' ability to transact the issued asset."
+    },
+    {
+      "severity": "low",
+      "category": "flags",
+      "title": "Authorization flags are mutable",
+      "detail": "auth_immutable is off: the issuer can still change auth flags later (e.g. enable clawback if revocable is set).",
+      "recommendation": "Issuers who promise fixed rules should set auth_immutable."
+    },
+    {
+      "severity": "low",
+      "category": "trustlines",
+      "title": "1 trustline(s) with effectively unlimited limit",
+      "detail": "Assets: USDC:GA5ZSEJY\u2026. An unlimited limit maximizes exposure if the issuer is compromised or the asset is a lookalike.",
+      "recommendation": "Set trustline limits close to what you actually hold."
+    },
+    {
+      "severity": "low",
+      "category": "identity",
+      "title": "No home domain set",
+      "detail": "No stellar.toml anchor; harder for users to verify who controls this account.",
+      "recommendation": "Issuers should set a home domain hosting a stellar.toml."
+    },
+    {
+      "severity": "info",
+      "category": "signers",
+      "title": "1 additional signer(s)",
+      "detail": "Extra signers: GEXTRAEXAMPLESIGNERXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX (w=1). Total weight 4; thresholds low 1 / med 2 / high 3."
+    },
+    {
+      "severity": "info",
+      "category": "activity",
+      "title": "Recent security-relevant operation: set_options",
+      "detail": "account options changed (signers/thresholds/flags) at 2026-12-13T09:00:00Z (tx cccc3333dddd\u2026). Confirm this was expected."
+    }
+  ],
+  "could_not_verify": [
+    "Soroban contract admin/upgradeability (needs Soroban RPC + XDR decoding; not in this version)",
+    "stellar.toml contents behind the home domain (not fetched)",
+    "Whether extra signers are controlled by the account owner",
+    "Off-chain identity of the account operator"
+  ]
+}
