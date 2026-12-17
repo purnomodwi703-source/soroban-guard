@@ -96,8 +96,7 @@ score, web UI, 11 unit tests, real mainnet scan in `examples/`.
 Not in this version (stated in every report's "could not verify"):
 Soroban contract admin/upgradeability checks (needs Soroban RPC + XDR
 decoding), stellar.toml fetching, and any claim about who controls extra
-signers. A testnet deployment artifact (contract ID / tx hash) for judge
-verification is still to be added before submission.
+signers. Testnet verification artifact (17 Dec 2026): account GDGPFV6SXDGT5SPGX7UDQMRB2J42VHBMXC2TNQ5JPSBSX5RQAWXOULTF funded via Friendbot, tx e42093fb79725998a7c468169e8f8e5c24ffead793400ef91b4bbeab1241e753 (ledger 6291290). Live scan of that account with this tool: risk 8/100 (LOW) — full output in examples/testnet-scan.txt.
 
 ## License
 
