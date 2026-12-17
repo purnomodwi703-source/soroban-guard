@@ -1,0 +1,19 @@
+Soroban Guard report
+  Account : GDGPFV6SXDGT5SPGX7UDQMRB2J42VHBMXC2TNQ5JPSBSX5RQAWXOULTF
+  Network : testnet
+  Risk    : 8/100 (LOW) — 2 low, 1 info
+
+[LOW] (flags) Authorization flags are mutable
+    auth_immutable is off: the issuer can still change auth flags later (e.g. enable clawback if revocable is set).
+    → Issuers who promise fixed rules should set auth_immutable.
+[LOW] (identity) No home domain set
+    No stellar.toml anchor; harder for users to verify who controls this account.
+    → Issuers should set a home domain hosting a stellar.toml.
+[INFO] (activity) No security-relevant operations in the last 1
+    No signer/threshold/flag changes, merges, or clawbacks in the scanned window.
+
+Could not verify:
+  - Soroban contract admin/upgradeability (needs Soroban RPC + XDR decoding; not in this version)
+  - stellar.toml contents behind the home domain (not fetched)
+  - Whether extra signers are controlled by the account owner
+  - Off-chain identity of the account operator
