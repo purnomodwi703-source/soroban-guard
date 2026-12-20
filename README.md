@@ -15,11 +15,17 @@ It queries the public Horizon API only — it never signs, submits, or asks
 for keys. CLI is Python 3.10+ standard library only; the web UI is one
 static HTML file. No build step, no dependencies.
 
+Account-layer guard for the Soroban era — most Stellar value still sits in classic accounts (issuers, multisigs, trustlines), and that is the layer this scans today. Soroban contract-admin checks are on the roadmap and are listed as unverified in every report until they ship.
+
 ## Who it is for
 
 - Wallet users checking an issuer or counterparty before trusting it
 - Teams auditing their own multisig / issuer configuration
 - Security researchers triaging Stellar accounts quickly
+
+## Why now
+
+Real-world assets on Stellar grew from roughly $785M to over $5B during 2026, and stablecoin payment volume passed $18B/month. Every new issuer, anchor, and multisig is an account configuration someone has to trust — signer weights, clawback flags, trustline limits. Those settings are public on Horizon but unreadable to most users. Soroban Guard turns them into a plain-language verdict in one command, and says plainly what it could not verify instead of guessing.
 
 ## Run it
 
